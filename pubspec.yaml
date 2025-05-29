@@ -1,0 +1,76 @@
+name: studyspot
+description: App per trovare luoghi di studio per studenti universitari
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # Firebase (mantenendo solo quello che serve)
+  firebase_core: ^3.13.1
+  firebase_auth: ^5.5.4
+  cloud_firestore: ^5.6.8
+  # firebase_storage: ^11.6.0  # RIMOSSO - usando ImgBB gratuito
+  
+  # HTTP per upload immagini
+  http: ^1.1.0
+  
+  # Mappe e geolocalizzazione
+  geolocator: ^14.0.1
+  geocoding: ^4.0.0
+  google_maps_flutter: ^2.5.3
+  google_places_flutter: ^2.0.6
+  url_launcher: ^6.2.2
+  
+  # UI e UX
+  cupertino_icons: ^1.0.6
+  flutter_rating_bar: ^4.0.1
+  cached_network_image: ^3.3.1
+  shimmer: ^3.0.0
+  lottie: ^3.0.0
+  
+  # Utility
+  provider: ^6.1.1
+  image_picker: ^1.0.7
+  permission_handler: ^12.0.0+1
+  connectivity_plus: ^6.1.4
+  shared_preferences: ^2.2.2
+  intl: ^0.20.2
+  
+  # UI Components
+  flutter_slidable: ^4.0.0
+  pull_to_refresh: ^2.0.0
+  flutter_staggered_grid_view: ^0.7.0
+  
+  # Form e validazione
+  flutter_form_builder: ^10.0.1
+  form_builder_validators: ^11.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/
+    - assets/animations/
+    - assets/icons/
+  
+  # FONT TEMPORANEAMENTE DISABILITATI PER TEST
+  # fonts:
+  #   - family: Poppins
+  #     fonts:
+  #       - asset: assets/fonts/Poppins-Regular.ttf
+  #       - asset: assets/fonts/Poppins-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/Poppins-SemiBold.ttf
+  #         weight: 600
+  #       - asset: assets/fonts/Poppins-Bold.ttf
+  #         weight: 700
