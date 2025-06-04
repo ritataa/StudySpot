@@ -149,12 +149,12 @@ class DatabaseService {
   }
 
   Future<List<Review>> getReportedReviews() async {
-    final snapshot = await _firestore
-        .collection('reviews')
-        .where('reportedBy', isNotEqualTo: [])
-        .get();
+    final snapshot = await _firestore.collection('reviews').get();
 
-    return snapshot.docs.map((doc) => Review.fromFirestore(doc)).toList();
+    return snapshot.docs
+        .map((doc) => Review.fromFirestore(doc))
+        .where((review) => review.reportedBy.isNotEmpty)
+        .toList();
   }
 
   Future<void> hideReview(String reviewId) async {
