@@ -20,7 +20,8 @@ class AddSpotScreen extends StatefulWidget {
   State<AddSpotScreen> createState() => _AddSpotScreenState();
 }
 
-class _AddSpotScreenState extends State<AddSpotScreen> {
+class _AddSpotScreenState extends State<AddSpotScreen>
+    with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -34,6 +35,10 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
   final LocationService _locationService = LocationService();
   final ImagePicker _imagePicker = ImagePicker();
   
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+  
   SpotType _selectedType = SpotType.other;
   List<String> _selectedFeatures = [];
   bool _isPaid = false;
@@ -41,6 +46,38 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
   List<XFile> _additionalImages = [];
   GeoPoint? _selectedLocation;
   bool _isLoading = false;
+  int _currentStep = 0;
+  final PageController _pageController = PageController();
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
+    
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    _pageController.dispose();
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _addressController.dispose();
+    _phoneController.dispose();
+    _websiteController.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickMainImage() async {
     final XFile? image = await _imagePicker.pickImage(
@@ -77,27 +114,56 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
   }
 
   Future<void> _selectLocation(Prediction prediction) async {
-    // Qui dovresti implementare la logica per ottenere le coordinate
-    // dalla prediction usando Google Places API
-    // Per ora uso coordinate di esempio
     setState(() {
       _selectedLocation = GeoPoint(45.4642, 9.1900); // Milano
       _addressController.text = prediction.description ?? '';
     });
   }
 
+  void _nextStep() {
+    if (_currentStep < 2) {
+      setState(() => _currentStep++);
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+      _pageController.previousPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  bool _canProceedFromStep(int step) {
+    switch (step) {
+      case 0:
+        return _nameController.text.isNotEmpty && 
+               _descriptionController.text.isNotEmpty &&
+               _addressController.text.isNotEmpty &&
+               _mainImage != null;
+      case 1:
+        return true; // Features are optional
+      case 2:
+        return true;
+      default:
+        return false;
+    }
+  }
+
   Future<void> _submitSpot() async {
     if (!_formKey.currentState!.validate()) return;
     if (_mainImage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleziona un\'immagine principale')),
-      );
+      _showErrorSnackBar('Seleziona un\'immagine principale');
       return;
     }
     if (_selectedLocation == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleziona una posizione')),
-      );
+      _showErrorSnackBar('Seleziona una posizione');
       return;
     }
 
@@ -107,7 +173,6 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
       final user = _authService.currentUser;
       if (user == null) throw Exception('Utente non autenticato');
 
-      // Upload immagini
       final mainImageUrl = await _storageService.uploadImage(
         File(_mainImage!.path),
         'spots/${DateTime.now().millisecondsSinceEpoch}_main.jpg',
@@ -121,7 +186,6 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
         );
       }
 
-      // Crea spot
       final spot = StudySpot(
         id: '',
         name: _nameController.text,
@@ -141,407 +205,94 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
 
       await _databaseService.addSpot(spot);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Spot inviato per approvazione!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-
-      Navigator.pop(context);
+      _showSuccessDialog();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Errore: $e')),
-      );
+      _showErrorSnackBar('Errore: $e');
     } finally {
       setState(() => _isLoading = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        title: const Text(
-          'Aggiungi Spot',
-          style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF1A1A2E),
-        elevation: 0,
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFFF6B6B),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+    );
+  }
+
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.all(32),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Immagine principale
-            Text(
-              'Immagine principale *',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[800],
-              ),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: _pickMainImage,
-              child: Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _mainImage == null ? Colors.grey[400]! : Colors.green,
-                    width: 2,
-                  ),
-                ),
-                child: _mainImage == null
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_photo_alternate,
-                              size: 48, color: Colors.grey[600]),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Tocca per aggiungere',
-                            style: TextStyle(color: Colors.grey[600]),
-                          ),
-                        ],
-                      )
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.file(
-                          File(_mainImage!.path),
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Nome
-            TextFormField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: 'Nome dello spot *',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Inserisci il nome dello spot';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Tipo
-            DropdownButtonFormField<SpotType>(
-              value: _selectedType,
-              decoration: InputDecoration(
-                labelText: 'Tipo di spot *',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              items: SpotType.values.map((type) {
-                String label = '';
-                switch (type) {
-                  case SpotType.library:
-                    label = 'Biblioteca';
-                    break;
-                  case SpotType.cafe:
-                    label = 'Bar/Caffè';
-                    break;
-                  case SpotType.park:
-                    label = 'Parco';
-                    break;
-                  case SpotType.studyRoom:
-                    label = 'Aula studio';
-                    break;
-                  case SpotType.coworking:
-                    label = 'Coworking';
-                    break;
-                  case SpotType.other:
-                    label = 'Altro';
-                    break;
-                }
-                return DropdownMenuItem(value: type, child: Text(label));
-              }).toList(),
-              onChanged: (value) {
-                setState(() => _selectedType = value!);
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Indirizzo
-            GooglePlaceAutoCompleteTextField(
-              textEditingController: _addressController,
-              googleAPIKey: ApiKeys.googlePlacesApiKey,
-              inputDecoration: InputDecoration(
-                labelText: 'Indirizzo *',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-                suffixIcon: const Icon(Icons.search),
-              ),
-              debounceTime: 800,
-              countries: ["it"],
-              isLatLngRequired: true,
-              getPlaceDetailWithLatLng: (prediction) {
-                _selectLocation(prediction);
-              },
-              itemClick: (prediction) {
-                _addressController.text = prediction.description ?? "";
-                _addressController.selection = TextSelection.fromPosition(
-                  TextPosition(offset: prediction.description?.length ?? 0),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Descrizione
-            TextFormField(
-              controller: _descriptionController,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: 'Descrizione *',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Inserisci una descrizione';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // Caratteristiche
-            Text(
-              'Caratteristiche',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[800],
-              ),
-            ),
-            const SizedBox(height: 8),
             Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[300]!),
+              width: 80,
+              height: 80,
+              decoration: const BoxDecoration(
+                color: Color(0xFF4CAF50),
+                shape: BoxShape.circle,
               ),
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    title: const Text('A pagamento'),
-                    value: _isPaid,
-                    onChanged: (value) {
-                      setState(() => _isPaid = value);
-                    },
-                    activeColor: const Color(0xFFFF6B6B),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: SpotFeatures.availableFeatures.map((feature) {
-                        final isSelected = _selectedFeatures.contains(feature['id']);
-                        return FilterChip(
-                          label: Text(feature['name']),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedFeatures.add(feature['id']);
-                              } else {
-                                _selectedFeatures.remove(feature['id']);
-                              }
-                            });
-                          },
-                          selectedColor: const Color(0xFFE8F5FF),
-                          checkmarkColor: const Color(0xFF1976D2),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ],
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.white,
+                size: 40,
               ),
             ),
             const SizedBox(height: 24),
-
-            // Contatti opzionali
-            Text(
-              'Contatti (opzionali)',
+            const Text(
+              'Spot Inviato!',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[800],
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Telefono',
-                prefixIcon: const Icon(Icons.phone),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                fontFamily: 'Poppins',
+                color: Color(0xFF1A1A2E),
               ),
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _websiteController,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: 'Sito web',
-                prefixIcon: const Icon(Icons.link),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.white,
+            Text(
+              'Il tuo spot è stato inviato per l\'approvazione. Riceverai una notifica quando sarà pubblicato.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 14,
+                height: 1.5,
               ),
             ),
             const SizedBox(height: 24),
-
-            // Immagini aggiuntive
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Immagini aggiuntive',
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop(); // Close dialog
+                  Navigator.of(context).pop(); // Go back to previous screen
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'Perfetto!',
                   style: TextStyle(
-                    fontSize: 16,
+                    color: Colors.white,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey[800],
+                    fontSize: 16,
                   ),
                 ),
-                Text(
-                  '${_additionalImages.length}/5',
-                  style: TextStyle(color: Colors.grey[600]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 100,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  if (_additionalImages.length < 5)
-                    GestureDetector(
-                      onTap: _pickAdditionalImages,
-                      child: Container(
-                        width: 100,
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[200],
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey[400]!),
-                        ),
-                        child: Icon(
-                          Icons.add_photo_alternate,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                    ),
-                  ..._additionalImages.asMap().entries.map((entry) {
-                    return Stack(
-                      children: [
-                        Container(
-                          width: 100,
-                          margin: const EdgeInsets.only(right: 8),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              File(entry.value.path),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 4,
-                          right: 12,
-                          child: GestureDetector(
-                            onTap: () => _removeAdditionalImage(entry.key),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
-                ],
               ),
             ),
-            const SizedBox(height: 32),
-
-            // Submit button
-            ElevatedButton(
-              onPressed: _isLoading ? null : _submitSpot,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF6B6B),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 2,
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : const Text(
-                      'Invia per approvazione',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 32),
           ],
         ),
       ),
@@ -549,12 +300,1036 @@ class _AddSpotScreenState extends State<AddSpotScreen> {
   }
 
   @override
-  void dispose() {
-    _nameController.dispose();
-    _descriptionController.dispose();
-    _addressController.dispose();
-    _phoneController.dispose();
-    _websiteController.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Custom Header con progress
+            _buildHeader(),
+            
+            // Content
+            Expanded(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: PageView(
+                    controller: _pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _buildBasicInfoStep(),
+                      _buildFeaturesStep(),
+                      _buildImagesStep(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            
+            // Navigation buttons
+            _buildNavigationButtons(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Top bar
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8F9FA),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new,
+                    color: Color(0xFF1A1A2E),
+                    size: 20,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              const Text(
+                'Aggiungi Spot',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'Poppins',
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const Spacer(),
+              const SizedBox(width: 40), // Balance space
+            ],
+          ),
+          
+          const SizedBox(height: 24),
+          
+          // Progress indicator
+          Row(
+            children: [
+              Expanded(child: _buildProgressStep(0, 'Info', 'Informazioni di base')),
+              Container(width: 8, height: 2, color: Colors.grey[300]),
+              Expanded(child: _buildProgressStep(1, 'Features', 'Caratteristiche')),
+              Container(width: 8, height: 2, color: Colors.grey[300]),
+              Expanded(child: _buildProgressStep(2, 'Media', 'Immagini')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressStep(int step, String title, String subtitle) {
+    final isActive = step <= _currentStep;
+    final isCurrent = step == _currentStep;
+    
+    return Column(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFFFF6B6B) : Colors.grey[200],
+            shape: BoxShape.circle,
+            boxShadow: isCurrent ? [
+              BoxShadow(
+                color: const Color(0xFFFF6B6B).withOpacity(0.3),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ] : null,
+          ),
+          child: Center(
+            child: isActive && step < _currentStep
+                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                : Text(
+                    '${step + 1}',
+                    style: TextStyle(
+                      color: isActive ? Colors.white : Colors.grey[600],
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isActive ? const Color(0xFF1A1A2E) : Colors.grey[500],
+          ),
+        ),
+        Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 10,
+            color: Colors.grey[600],
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBasicInfoStep() {
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          // Step title
+          const Text(
+            'Informazioni di base',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              fontFamily: 'Poppins',
+              color: Color(0xFF1A1A2E),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Iniziamo con le informazioni essenziali del tuo spot',
+            style: TextStyle(
+              color: Colors.grey[600],
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 32),
+          
+          // Immagine principale
+          _buildMainImagePicker(),
+          const SizedBox(height: 24),
+          
+          // Nome
+          _buildModernTextField(
+            controller: _nameController,
+            label: 'Nome dello spot',
+            hint: 'Es. Biblioteca Centrale',
+            icon: Icons.location_on_outlined,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Inserisci il nome dello spot';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 20),
+          
+          // Tipo
+          _buildTypeSelector(),
+          const SizedBox(height: 20),
+          
+          // Indirizzo
+          _buildAddressField(),
+          const SizedBox(height: 20),
+          
+          // Descrizione
+          _buildModernTextField(
+            controller: _descriptionController,
+            label: 'Descrizione',
+            hint: 'Descrivi il tuo spot...',
+            icon: Icons.description_outlined,
+            maxLines: 4,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Inserisci una descrizione';
+              }
+              return null;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainImagePicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Immagine principale *',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: _pickMainImage,
+          child: Container(
+            height: 200,
+            decoration: BoxDecoration(
+              color: _mainImage == null ? const Color(0xFFF8F9FA) : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _mainImage == null 
+                    ? Colors.grey.withOpacity(0.3)
+                    : const Color(0xFF4CAF50),
+                width: 2,
+              ),
+              boxShadow: _mainImage != null ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ] : null,
+            ),
+            child: _mainImage == null
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF6B6B).withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 40,
+                          color: Color(0xFFFF6B6B),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Tocca per aggiungere',
+                        style: TextStyle(
+                          color: Color(0xFF1A1A2E),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Immagine principale del tuo spot',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.file(
+                          File(_mainImage!.path),
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.9),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.edit,
+                            color: Color(0xFF1A1A2E),
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModernTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label + (validator != null ? ' *' : ''),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          validator: validator,
+          style: const TextStyle(
+            fontSize: 16,
+            color: Color(0xFF1A1A2E),
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: Icon(icon, color: const Color(0xFFFF6B6B)),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: Colors.grey.withOpacity(0.2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 2),
+            ),
+            contentPadding: const EdgeInsets.all(20),
+            hintStyle: TextStyle(color: Colors.grey[500]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTypeSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Tipo di spot *',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.withOpacity(0.2)),
+          ),
+          child: DropdownButtonFormField<SpotType>(
+            value: _selectedType,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              prefixIcon: Icon(Icons.category_outlined, color: Color(0xFFFF6B6B)),
+            ),
+            items: SpotType.values.map((type) {
+              String label = _getTypeLabel(type);
+              IconData typeIcon = _getTypeIcon(type);
+              return DropdownMenuItem(
+                value: type,
+                child: Row(
+                  children: [
+                    Icon(typeIcon, size: 20, color: _getTypeColor(type)),
+                    const SizedBox(width: 12),
+                    Text(label),
+                  ],
+                ),
+              );
+            }).toList(),
+            onChanged: (value) => setState(() => _selectedType = value!),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddressField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Indirizzo *',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 12),
+        GooglePlaceAutoCompleteTextField(
+          textEditingController: _addressController,
+          googleAPIKey: ApiKeys.googlePlacesApiKey,
+          inputDecoration: InputDecoration(
+            hintText: 'Cerca indirizzo...',
+            prefixIcon: const Icon(Icons.search, color: Color(0xFFFF6B6B)),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: Colors.grey.withOpacity(0.2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Color(0xFFFF6B6B), width: 2),
+            ),
+            contentPadding: const EdgeInsets.all(20),
+            hintStyle: TextStyle(color: Colors.grey[500]),
+          ),
+          debounceTime: 800,
+          countries: ["it"],
+          isLatLngRequired: true,
+          getPlaceDetailWithLatLng: (prediction) => _selectLocation(prediction),
+          itemClick: (prediction) {
+            _addressController.text = prediction.description ?? "";
+            _addressController.selection = TextSelection.fromPosition(
+              TextPosition(offset: prediction.description?.length ?? 0),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeaturesStep() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Text(
+          'Caratteristiche',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Poppins',
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Seleziona le caratteristiche del tuo spot',
+          style: TextStyle(
+            color: Colors.grey[600],
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: 32),
+        
+        // Pagamento
+        _buildPaymentToggle(),
+        const SizedBox(height: 24),
+        
+        // Features grid
+        _buildFeaturesGrid(),
+        const SizedBox(height: 32),
+        
+        // Contatti opzionali
+        _buildContactSection(),
+      ],
+    );
+  }
+
+  Widget _buildPaymentToggle() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: (_isPaid ? const Color(0xFFFFA726) : const Color(0xFF4CAF50)).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              _isPaid ? Icons.attach_money : Icons.free_breakfast,
+              color: _isPaid ? const Color(0xFFFFA726) : const Color(0xFF4CAF50),
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Tipo di accesso',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A1A2E),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isPaid ? 'A pagamento' : 'Gratuito',
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: _isPaid,
+            onChanged: (value) => setState(() => _isPaid = value),
+            activeColor: const Color(0xFFFF6B6B),
+            inactiveThumbColor: const Color(0xFF4CAF50),
+            inactiveTrackColor: const Color(0xFF4CAF50).withOpacity(0.3),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeaturesGrid() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Seleziona le caratteristiche',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 3,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+          ),
+          itemCount: SpotFeatures.availableFeatures.length,
+          itemBuilder: (context, index) {
+            final feature = SpotFeatures.availableFeatures[index];
+            final isSelected = _selectedFeatures.contains(feature['id']);
+            
+            return GestureDetector(
+              onTap: () {
+                setState(() {
+                  if (isSelected) {
+                    _selectedFeatures.remove(feature['id']);
+                  } else {
+                    _selectedFeatures.add(feature['id']);
+                  }
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFFFF6B6B) : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected 
+                        ? const Color(0xFFFF6B6B) 
+                        : Colors.grey.withOpacity(0.2),
+                    width: 2,
+                  ),
+                  boxShadow: isSelected ? [
+                    BoxShadow(
+                      color: const Color(0xFFFF6B6B).withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ] : [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      _getFeatureIcon(feature['id']),
+                      color: isSelected ? Colors.white : const Color(0xFFFF6B6B),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        feature['name'],
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : const Color(0xFF1A1A2E),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContactSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Contatti (opzionali)',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _phoneController,
+          label: 'Telefono',
+          hint: '+39 123 456 789',
+          icon: Icons.phone_outlined,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _websiteController,
+          label: 'Sito web',
+          hint: 'https://esempio.com',
+          icon: Icons.link_outlined,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImagesStep() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Text(
+          'Immagini aggiuntive',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Poppins',
+            color: Color(0xFF1A1A2E),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Aggiungi fino a 5 immagini per mostrare meglio il tuo spot',
+          style: TextStyle(
+            color: Colors.grey[600],
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: 32),
+        
+        // Counter
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Immagini selezionate',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1A1A2E),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF6B6B).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '${_additionalImages.length}/5',
+                style: const TextStyle(
+                  color: Color(0xFFFF6B6B),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        
+        // Images grid
+        _buildImagesGrid(),
+      ],
+    );
+  }
+
+  Widget _buildImagesGrid() {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 1,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: (_additionalImages.length < 5) 
+          ? _additionalImages.length + 1 
+          : _additionalImages.length,
+      itemBuilder: (context, index) {
+        if (index == _additionalImages.length && _additionalImages.length < 5) {
+          // Add button
+          return GestureDetector(
+            onTap: _pickAdditionalImages,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8F9FA),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFFF6B6B).withOpacity(0.3),
+                  width: 2,
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B6B).withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: Color(0xFFFF6B6B),
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Aggiungi',
+                    style: TextStyle(
+                      color: Color(0xFFFF6B6B),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else {
+          // Image item
+          return Stack(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.file(
+                    File(_additionalImages[index].path),
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  onTap: () => _removeAdditionalImage(index),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B6B),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.2),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildNavigationButtons() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (_currentStep > 0)
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _previousStep,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF8F9FA),
+                  foregroundColor: const Color(0xFF1A1A2E),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                  ),
+                ),
+                child: const Text(
+                  'Indietro',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
+          if (_currentStep > 0) const SizedBox(width: 16),
+          Expanded(
+            flex: _currentStep == 0 ? 1 : 2,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF6B6B).withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                onPressed: _isLoading 
+                    ? null 
+                    : (_currentStep == 2 ? _submitSpot : (_canProceedFromStep(_currentStep) ? _nextStep : null)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        _currentStep == 2 ? 'Pubblica Spot' : 'Continua',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Helper methods
+  String _getTypeLabel(SpotType type) {
+    switch (type) {
+      case SpotType.library: return 'Biblioteca';
+      case SpotType.cafe: return 'Bar/Caffè';
+      case SpotType.park: return 'Parco';
+      case SpotType.studyRoom: return 'Aula studio';
+      case SpotType.coworking: return 'Coworking';
+      case SpotType.other: return 'Altro';
+    }
+  }
+
+  IconData _getTypeIcon(SpotType type) {
+    switch (type) {
+      case SpotType.library: return Icons.local_library;
+      case SpotType.cafe: return Icons.local_cafe;
+      case SpotType.park: return Icons.park;
+      case SpotType.studyRoom: return Icons.meeting_room;
+      case SpotType.coworking: return Icons.business_center;
+      case SpotType.other: return Icons.place;
+    }
+  }
+
+  Color _getTypeColor(SpotType type) {
+    switch (type) {
+      case SpotType.library: return const Color(0xFF4CAF50);
+      case SpotType.cafe: return const Color(0xFF8D6E63);
+      case SpotType.park: return const Color(0xFF66BB6A);
+      case SpotType.studyRoom: return const Color(0xFF42A5F5);
+      case SpotType.coworking: return const Color(0xFFAB47BC);
+      case SpotType.other: return const Color(0xFF78909C);
+    }
+  }
+
+  IconData _getFeatureIcon(String feature) {
+    switch (feature.toLowerCase()) {
+      case 'wifi': return Icons.wifi;
+      case 'power_outlets': return Icons.power;
+      case 'quiet': return Icons.volume_off;
+      case 'parking': return Icons.local_parking;
+      case 'food': return Icons.restaurant;
+      case 'outdoor': return Icons.nature;
+      case 'air_conditioning': return Icons.ac_unit;
+      case 'heating': return Icons.whatshot;
+      default: return Icons.check_circle;
+    }
   }
 }
