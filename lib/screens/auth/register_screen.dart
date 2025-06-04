@@ -24,9 +24,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _acceptTerms = false;
 
   Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
+    print('🔍 DEBUG: Inizio registrazione');
+    print('📧 Email: ${_emailController.text.trim()}');
+    print('👤 Nome: ${_nameController.text.trim()}');
+    
+    if (!_formKey.currentState!.validate()) {
+      print('❌ DEBUG: Validazione form fallita');
+      return;
+    }
     
     if (!_acceptTerms) {
+      print('❌ DEBUG: Termini non accettati');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Devi accettare i termini e condizioni'),
@@ -36,13 +44,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     setState(() => _isLoading = true);
+    print('🔄 DEBUG: Chiamata Firebase...');
 
     try {
-      await _authService.signUpWithEmailPassword(
+      final result = await _authService.signUpWithEmailPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         displayName: _nameController.text.trim(),
       );
+      
+      print('✅ DEBUG: Registrazione riuscita');
+      print('👤 User ID: ${result?.user?.uid}');
 
       Navigator.pushReplacement(
         context,
@@ -51,10 +63,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
     } catch (e) {
+      print('❌ DEBUG: Errore Firebase: $e');
+      print('❌ DEBUG: Tipo errore: ${e.runtimeType}');
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString()),
+          content: Text('Errore: ${e.toString()}'),
           backgroundColor: Colors.red,
+          duration: Duration(seconds: 5),
         ),
       );
     } finally {
