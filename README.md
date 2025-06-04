@@ -13,7 +13,7 @@ App per trovare luoghi di studio per studenti universitari
 ### 1. 🔥 Configurazione Firebase
 
 1. Vai su [Firebase Console](https://console.firebase.google.com)
-2. Crea un nuovo progetto o usa uno esistente
+2. Crea un nuovo progetto o usa uno esistente: `studyspot-2616b`
 3. Aggiungi app Android e iOS al progetto
 4. Scarica i file di configurazione:
    - `google-services.json` per Android → `android/app/`
@@ -32,7 +32,7 @@ App per trovare luoghi di studio per studenti universitari
 ### 2. 🗺️ Configurazione Google Maps & Places
 
 1. Vai su [Google Cloud Console](https://console.cloud.google.com)
-2. Crea un progetto o usa quello esistente
+2. Seleziona il progetto: `studyspot-2616b`
 3. Abilita le seguenti APIs:
    - Maps SDK for Android
    - Maps SDK for iOS
@@ -40,8 +40,8 @@ App per trovare luoghi di studio per studenti universitari
    - Geocoding API
 
 4. Crea le API Keys:
-   - Una per Android (con restrizione package: `com.example.studyspot`)
-   - Una per iOS (con restrizione bundle: `com.example.studyspot`)
+   - Una per Android (con restrizione package: `it.studyspot`)
+   - Una per iOS (con restrizione bundle: `it.studyspot`)
    - Una per Places API
 
 5. Aggiorna i seguenti file con le tue API keys:
@@ -174,7 +174,7 @@ service cloud.firestore {
 
 - **Colori**: Modifica i colori in `lib/main.dart`
 - **Logo**: Sostituisci le icone in `android/app/src/main/res/` e `ios/Runner/Assets.xcassets/`
-- **Bundle ID**: Cambia `com.example.studyspot` con il tuo bundle ID
+- **Bundle ID**: Cambia `it.studyspot` con il tuo bundle ID se necessario
 
 ### 🚨 Troubleshooting
 

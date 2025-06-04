@@ -16,8 +16,8 @@ Utilizza questa checklist per configurare correttamente il progetto:
 ## 🔥 Firebase Setup
 
 ### 1. Crea Progetto Firebase
-- [ ] Vai su [Firebase Console](https://console.firebase.google.com)
-- [ ] Crea nuovo progetto
+- [x] Vai su [Firebase Console](https://console.firebase.google.com)
+- [x] Crea nuovo progetto: `studyspot-2616b`
 - [ ] Abilita Analytics (opzionale)
 
 ### 2. Configura Authentication
@@ -35,31 +35,31 @@ Utilizza questa checklist per configurare correttamente il progetto:
 - [ ] Configura regole per upload immagini
 
 ### 5. Aggiungi App Android
-- [ ] Vai su Project Settings > General
-- [ ] Clicca "Add app" > Android
-- [ ] Package name: `com.example.studyspot`
-- [ ] Scarica `google-services.json`
-- [ ] Sostituisci il file placeholder in `android/app/google-services.json`
+- [x] Vai su Project Settings > General
+- [x] Clicca "Add app" > Android
+- [x] Package name: `it.studyspot`
+- [x] Scarica `google-services.json`
+- [x] Sostituisci il file placeholder in `android/app/google-services.json`
 
 ### 6. Aggiungi App iOS
-- [ ] Vai su Project Settings > General
-- [ ] Clicca "Add app" > iOS
-- [ ] Bundle ID: `com.example.studyspot`
-- [ ] Scarica `GoogleService-Info.plist`
-- [ ] Sostituisci il file placeholder in `ios/Runner/GoogleService-Info.plist`
+- [x] Vai su Project Settings > General
+- [x] Clicca "Add app" > iOS
+- [x] Bundle ID: `it.studyspot`
+- [x] Scarica `GoogleService-Info.plist`
+- [x] Sostituisci il file placeholder in `ios/Runner/GoogleService-Info.plist`
 
 ### 7. Genera firebase_options.dart
 - [ ] Installa Firebase CLI: `npm install -g firebase-tools`
 - [ ] Login: `firebase login`
 - [ ] Installa FlutterFire CLI: `dart pub global activate flutterfire_cli`
-- [ ] Esegui: `flutterfire configure`
-- [ ] Sostituisci il file generato con quello placeholder
+- [ ] Esegui: `flutterfire configure --project=studyspot-2616b`
+- [x] Sostituisci il file generato con quello aggiornato
 
 ## 🗺️ Google Cloud Setup
 
 ### 1. Crea/Seleziona Progetto Google Cloud
 - [ ] Vai su [Google Cloud Console](https://console.cloud.google.com)
-- [ ] Crea nuovo progetto o seleziona esistente
+- [ ] Seleziona progetto: `studyspot-2616b`
 
 ### 2. Abilita APIs
 - [ ] Vai su APIs & Services > Library
@@ -73,11 +73,11 @@ Utilizza questa checklist per configurare correttamente il progetto:
 - [ ] Vai su APIs & Services > Credentials
 - [ ] Crea API Key per Android:
   - [ ] Application restrictions: Android apps
-  - [ ] Package name: `com.example.studyspot`
+  - [ ] Package name: `it.studyspot`
   - [ ] SHA-1: aggiungi fingerprint (opzionale per development)
 - [ ] Crea API Key per iOS:
   - [ ] Application restrictions: iOS apps
-  - [ ] Bundle ID: `com.example.studyspot`
+  - [ ] Bundle ID: `it.studyspot`
 - [ ] Crea API Key per Places (senza restrizioni o web)
 
 ### 4. Aggiorna Configurazioni

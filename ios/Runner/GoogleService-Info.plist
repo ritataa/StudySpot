@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyDvZO4A9jtQHScev0sH_6o4Xg_Wl4yW05U</string>
+	<string>AIzaSyACsJ0NKygAnsWeTmPauHgKBELitMS-W8I</string>
 	<key>GCM_SENDER_ID</key>
-	<string>191204809232</string>
+	<string>154921995882</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>it.studyspot</string>
 	<key>PROJECT_ID</key>
-	<string>studyspot-591aa</string>
+	<string>studyspot-2616b</string>
 	<key>STORAGE_BUCKET</key>
-	<string>studyspot-591aa.firebasestorage.app</string>
+	<string>studyspot-2616b.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:191204809232:ios:29f28808e2fcf9e6e5c895</string>
+	<string>1:154921995882:ios:a767f8ecb8223c930a0413</string>
 </dict>
 </plist>

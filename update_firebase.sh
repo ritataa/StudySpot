@@ -1,0 +1,28 @@
+#!/bin/bash
+echo "🔥 Aggiornamento configurazione Firebase completato!"
+echo ""
+echo "📋 Riepilogo modifiche:"
+echo "✅ Progetto Firebase: studyspot-2616b"
+echo "✅ Android App ID: 1:154921995882:android:9fd92f17be0a7efb0a0413"
+echo "✅ iOS App ID: 1:154921995882:ios:a767f8ecb8223c930a0413"
+echo "✅ Package/Bundle ID: it.studyspot"
+echo ""
+echo "🧹 Pulizia cache Flutter..."
+flutter clean
+echo ""
+echo "📦 Reinstallazione dipendenze..."
+flutter pub get
+echo ""
+echo "🔧 Verifica configurazione..."
+flutter doctor
+echo ""
+echo "🎉 Configurazione Firebase aggiornata con successo!"
+echo ""
+echo "📱 Per testare l'app:"
+echo "   flutter run"
+echo ""
+echo "🔥 Per verificare Firebase:"
+echo "   Vai su https://console.firebase.google.com/project/studyspot-2616b"
+echo "   - Abilita Authentication > Email/Password"
+echo "   - Crea Firestore Database"
+echo "   - (Opzionale) Abilita Storage" 

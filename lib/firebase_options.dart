@@ -44,38 +44,38 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDQCfXsW0SyKlIbMoWXjpAgtalVTFSVvQc',
-    appId: '1:191204809232:web:your_web_app_id_here',
-    messagingSenderId: '191204809232',
-    projectId: 'studyspot-591aa',
-    authDomain: 'studyspot-591aa.firebaseapp.com',
-    storageBucket: 'studyspot-591aa.firebasestorage.app',
+    apiKey: 'AIzaSyACsJ0NKygAnsWeTmPauHgKBELitMS-W8I',
+    appId: '1:154921995882:web:your_web_app_id_here',
+    messagingSenderId: '154921995882',
+    projectId: 'studyspot-2616b',
+    authDomain: 'studyspot-2616b.firebaseapp.com',
+    storageBucket: 'studyspot-2616b.firebasestorage.app',
     measurementId: 'G-MEASUREMENT_ID_HERE',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDQCfXsW0SyKlIbMoWXjpAgtalVTFSVvQc',
-    appId: '1:191204809232:android:cbf3331d790db169e5c895',
-    messagingSenderId: '191204809232',
-    projectId: 'studyspot-591aa',
-    storageBucket: 'studyspot-591aa.firebasestorage.app',
+    apiKey: 'AIzaSyBTnrGw6bB5RegUIaBug7TgZ46Zw50twRM',
+    appId: '1:154921995882:android:9fd92f17be0a7efb0a0413',
+    messagingSenderId: '154921995882',
+    projectId: 'studyspot-2616b',
+    storageBucket: 'studyspot-2616b.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDvZO4A9jtQHScev0sH_6o4Xg_Wl4yW05U',
-    appId: '1:191204809232:ios:29f28808e2fcf9e6e5c895',
-    messagingSenderId: '191204809232',
-    projectId: 'studyspot-591aa',
-    storageBucket: 'studyspot-591aa.firebasestorage.app',
+    apiKey: 'AIzaSyACsJ0NKygAnsWeTmPauHgKBELitMS-W8I',
+    appId: '1:154921995882:ios:a767f8ecb8223c930a0413',
+    messagingSenderId: '154921995882',
+    projectId: 'studyspot-2616b',
+    storageBucket: 'studyspot-2616b.firebasestorage.app',
     iosBundleId: 'it.studyspot',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyDvZO4A9jtQHScev0sH_6o4Xg_Wl4yW05U',
-    appId: '1:191204809232:macos:macos_app_id_here',
-    messagingSenderId: '191204809232',
-    projectId: 'studyspot-591aa',
-    storageBucket: 'studyspot-591aa.firebasestorage.app',
+    apiKey: 'AIzaSyACsJ0NKygAnsWeTmPauHgKBELitMS-W8I',
+    appId: '1:154921995882:macos:macos_app_id_here',
+    messagingSenderId: '154921995882',
+    projectId: 'studyspot-2616b',
+    storageBucket: 'studyspot-2616b.firebasestorage.app',
     iosBundleId: 'it.studyspot',
   );
 } 

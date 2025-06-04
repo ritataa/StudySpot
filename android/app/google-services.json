@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "191204809232",
-    "project_id": "studyspot-591aa",
-    "storage_bucket": "studyspot-591aa.firebasestorage.app"
+    "project_number": "154921995882",
+    "project_id": "studyspot-2616b",
+    "storage_bucket": "studyspot-2616b.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:191204809232:android:cbf3331d790db169e5c895",
+        "mobilesdk_app_id": "1:154921995882:android:9fd92f17be0a7efb0a0413",
         "android_client_info": {
           "package_name": "it.studyspot"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDQCfXsW0SyKlIbMoWXjpAgtalVTFSVvQc"
+          "current_key": "AIzaSyBTnrGw6bB5RegUIaBug7TgZ46Zw50twRM"
         }
       ],
       "services": {
