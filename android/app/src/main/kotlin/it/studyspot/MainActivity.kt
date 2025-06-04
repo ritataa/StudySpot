@@ -1,4 +1,4 @@
-package com.example.studyspot
+package it.studyspot
 
 import io.flutter.embedding.android.FlutterActivity
 
